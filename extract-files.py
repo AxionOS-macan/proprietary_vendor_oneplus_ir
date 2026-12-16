@@ -5,6 +5,7 @@
 #
 
 import struct
+from hashlib import sha256
 from pathlib import Path
 
 from extract_utils.fixups_blob import (
@@ -146,12 +147,22 @@ def blob_fixup_consumerir_back_animation(ctx, file, file_path, *args, tmp_dir=No
     arsc.write_bytes(data)
 
 
+def blob_fixup_consumerir_camera_placeholder(ctx, file, file_path, *args, tmp_dir=None, **kwargs):
+    """Show a neutral grey placeholder instead of a brown one until the camera starts."""
+    image = Path(tmp_dir) / 'res/cV.png'  # drawable/interim
+    digest = sha256(image.read_bytes()).hexdigest()
+    if digest != '644ac25c38b1bcb817f388d9d8d201720c594d1e94bdae88a4058d3e9b4a00b4':
+        raise ValueError('Unknown ConsumerIR camera placeholder; review drawable/interim')
+    image.write_bytes((Path(ctx.module_dir) / 'blob-patches/ConsumerIRApp/interim.png').read_bytes())
+
+
 blob_fixups: blob_fixups_user_type = {
     'product/app/ConsumerIRApp/ConsumerIRApp.apk': blob_fixup()
         .apktool_unpack('blob-patches/ConsumerIRApp')
         .patch_dir('blob-patches/ConsumerIRApp')
         .call(blob_fixup_consumerir_sdk)
         .call(blob_fixup_consumerir_back_animation)
+        .call(blob_fixup_consumerir_camera_placeholder)
         .apktool_pack()
         .stripzip(),
 }  # fmt: skip
